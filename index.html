@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NicoKlas | Meervouden Masterapp 2.6</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Verdana:wght@400;700&display=swap');
+        :root { --gevel-licht: #e5e2db; --gevel-donker: #d1cdc3; }
+        body { font-family: 'Verdana', sans-serif; background-color: var(--gevel-licht); color: #000; margin: 0; }
+        
+        .strak-input { background-color: #fff; border: 1px solid #000; border-radius: 0; padding: 0.5rem; width: 100%; font-size: 14px; }
+        
+        .oefening-item { 
+            display: flex; 
+            align-items: baseline; 
+            gap: 6px; 
+            break-inside: avoid; 
+            page-break-inside: avoid;
+        }
+        .schrijflijn { flex-grow: 1; border-bottom: 1px solid #000; height: 1.2em; }
+
+        .a4-container { 
+            min-height: 29.7cm; 
+            width: 21cm; 
+            margin: 0 auto; 
+            background: white; 
+            padding: 1.5cm;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1); 
+        }
+
+        .header-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            align-items: end;
+            margin-bottom: 20px;
+        }
+
+        @media print {
+            .no-print { display: none !important; }
+            body { background-color: white !important; padding: 0 !important; }
+            .a4-container { 
+                box-shadow: none !important; 
+                width: 100% !important; 
+                margin: 0 !important; 
+                height: auto !important;
+                min-height: 0;
+            }
+            .page-break { page-break-before: always; }
+        }
+    </style>
+</head>
+<body class="p-0 md:p-8">
+
+    <div class="max-w-7xl mx-auto">
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
+            
+            <aside class="no-print bg-[#d1cdc3] border border-black p-6 h-fit sticky top-8 text-black">
+                <h2 class="text-[10px] font-bold uppercase tracking-widest opacity-50 mb-4">INSTELLINGEN</h2>
+                
+                <div class="space-y-5">
+                    <div>
+                        <label class="text-xs font-bold uppercase mb-2 block">Stap 1: Niveau</label>
+                        <select id="selectNiveau" class="strak-input" onchange="updateCategoryOptions()">
+                            <option value="" disabled selected>Kies...</option>
+                            <option value="1">Niveau 1</option>
+                            <option value="2">Niveau 2</option>
+                        </select>
+                    </div>
+
+                    <div id="categoryContainer" class="hidden">
+                        <label class="text-xs font-bold uppercase mb-2 block">Stap 2: Welke vormen?</label>
+                        <div id="categoryCheckboxes" class="space-y-1 bg-white/50 p-3 border border-black/10 max-h-52 overflow-y-auto"></div>
+                    </div>
+
+                    <div class="border-t border-black/20 pt-4">
+                        <label class="text-[10px] font-bold uppercase mb-1 block">Aantal oefeningen: <span id="valCount">20</span></label>
+                        <input type="range" id="inputCount" min="5" max="60" value="20" class="w-full accent-black mb-3">
+
+                        <label class="text-[10px] font-bold uppercase mb-1 block">Kolommen</label>
+                        <select id="selectKolommen" class="strak-input mb-3">
+                            <option value="1">1 Kolom</option>
+                            <option value="2" selected>2 Kolommen</option>
+                        </select>
+
+                        <label class="text-[10px] font-bold uppercase mb-1 block">Lettergrootte: <span id="valFontSize">16</span>px</label>
+                        <input type="range" id="inputFontSize" min="12" max="22" value="16" class="w-full accent-black mb-3">
+
+                        <label class="text-[10px] font-bold uppercase mb-1 block">Afstand: <span id="valSpacing">45</span>px</label>
+                        <input type="range" id="inputSpacing" min="30" max="70" value="45" class="w-full accent-black">
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <input type="checkbox" id="checkVerbeterblad" class="accent-black">
+                        <label for="checkVerbeterblad" class="text-[10px] font-bold uppercase">Verbeterblad</label>
+                    </div>
+
+                    <button onclick="generateWorksheet()" class="w-full bg-black text-white text-xs font-bold uppercase py-4 hover:bg-gray-800 transition">GENEREER</button>
+                    <button onclick="window.print()" class="w-full bg-white border border-black text-black text-xs font-bold uppercase py-4 hover:bg-gray-100 transition">PRINT</button>
+                </div>
+            </aside>
+
+            <main class="md:col-span-3 space-y-8">
+                <div id="worksheet" class="a4-container">
+                    <div class="header-grid">
+                        <div>
+                            <h1 class="text-4xl font-black uppercase tracking-tighter leading-none">Meervouden</h1>
+                        </div>
+                        <div class="text-right pb-1">
+                            <span class="text-[10px] font-bold uppercase tracking-wider">Naam: .......................................................</span>
+                        </div>
+                    </div>
+                    
+                    <div class="flex justify-between items-end border-b-2 border-black pb-1 mb-8">
+                        <div id="badgeNiveau" class="bg-black text-white px-3 py-1 text-xs font-bold uppercase whitespace-nowrap">Niveau</div>
+                        <div id="miniVormen" class="text-[9px] text-gray-500 lowercase italic"></div>
+                    </div>
+
+                    <div id="exerciseGrid" class="grid grid-cols-2 gap-x-12"></div>
+
+                    <div class="mt-12 text-right">
+                        <p class="text-[8px] text-gray-300 font-bold uppercase tracking-widest">CC BY-NC-SA 4.0 NicoKlas</p>
+                    </div>
+                </div>
+
+                <div id="correctionSheet" class="a4-container hidden page-break">
+                    <div class="header-grid border-b-2 border-black pb-4 mb-8">
+                        <h1 class="text-3xl font-black uppercase tracking-tighter">Correctiesleutel</h1>
+                    </div>
+                    <div id="correctionGrid" class="grid grid-cols-2 gap-x-12"></div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <script>
+        const database = {
+            cat_s: { label: '+s', words: [["tafel","tafels"],["vader","vaders"],["moeder","moeders"],["vogel","vogels"],["kamer","kamers"],["beker","bekers"],["lepel","lepels"],["sleutel","sleutels"],["bakker","bakkers"],["vinger","vingers"],["appel","appels"],["jongen","jongens"],["wagen","wagens"],["keuken","keukens"],["spiegel","spiegels"],["venster","vensters"],["zender","zenders"],["broer","broers"],["speler","spelers"],["meester","meesters"],["wortel","wortels"],["laken","lakens"],["toren","torens"],["varken","varkens"],["kuiken","kuikens"],["deken","dekens"],["borstel","borstels"],["hamer","hamers"],["vlieger","vliegers"]], level: 1 },
+            cat_en: { label: '+en', words: [["lamp","lampen"],["boek","boeken"],["dier","dieren"],["berg","bergen"],["plant","planten"],["deur","deuren"],["voet","voeten"],["hand","handen"],["kleur","kleuren"],["wolk","wolken"],["fiets","fietsen"],["schoen","schoenen"],["markt","markten"],["punt","punten"],["hond","honden"],["tent","tenten"],["mond","monden"],["kist","kisten"],["ring","ringen"],["ding","dingen"],["wang","wangen"],["slang","slangen"],["tong","tongen"],["sprong","sprongen"],["wesp","wespen"],["vork","vorken"],["kurk","kurken"],["park","parken"],["jurk","jurken"],["kerk","kerken"]], level: 1 },
+            cat_verenkel: { label: 'verenkeling van klinker', words: [["straat","straten"],["boom","bomen"],["raam","ramen"],["muur","muren"],["boot","boten"],["schaal","schalen"],["peer","peren"],["boon","bonen"],["zaal","zalen"],["poot","poten"],["week","weken"],["zoon","zonen"],["naam","namen"],["kraan","kranen"],["beer","beren"],["poort","poorten"],["traan","tranen"],["droom","dromen"],["kroon","kronen"],["sloot","sloten"],["taak","taken"],["uur","uren"],["spoor","sporen"],["speer","speren"],["graat","graten"],["knoop","knopen"],["schaap","schapen"],["rook","roken"],["brood","broden"],["noot","noten"]], level: 1 },
+            cat_verdubbel: { label: 'verdubbeling van medeklinker', words: [["kat","katten"],["bus","bussen"],["dop","doppen"],["kam","kammen"],["bed","bedden"],["ster","sterren"],["klas","klassen"],["pot","potten"],["tas","tassen"],["bon","bonnen"],["mes","messen"],["pen","pennen"],["sok","sokken"],["zak","zakken"],["bel","bellen"],["bril","brillen"],["lip","lippen"],["hut","hutten"],["vlag","vlaggen"],["hek","hekken"],["rug","ruggen"],["pet","petten"],["blok","blokken"],["stok","stokken"],["pop","poppen"],["kus","kussen"],["kin","kinnen"],["map","mappen"],["kan","kannen"],["ton","tonnen"]], level: 1 },
+            cat_en_moeilijk: { label: 'moeilijke +en', words: [["getuige","getuigen"],["vrucht","vruchten"],["klank","klanken"],["vorst","vorsten"],["beeld","beelden"],["tocht","tochten"],["tekst","teksten"],["vorm","vormen"],["gids","gidsen"],["fonds","fondsen"],["geest","geesten"],["kracht","krachten"],["klacht","klachten"],["vlucht","vluchten"],["scherm","schermen"],["feest","feesten"],["soort","soorten"],["vlakte","vlakten"],["helm","helmen"],["storm","stormen"],["plank","planken"],["bank","banken"],["stank","stanken"],["drank","dranken"],["blank","blanken"],["schijf","schijven"],["norm","normen"],["zucht","zuchten"],["dienst","diensten"]], level: 2 },
+            cat_verenkel_moeilijk: { label: 'moeilijke verenkeling', words: [["gevaar","gevaren"],["signaal","signalen"],["verhaal","verhalen"],["lokaal","lokalen"],["metaal","metalen"],["klimaat","klimaten"],["soldaat","soldaten"],["kanaal","kanalen"],["kasteel","kastelen"],["gebrek","gebreken"],["bevel","bevelen"],["atoom","atomen"],["kantoor","kantoren"],["minuut","minuten"],["avontuur","avonturen"],["gebed","gebeden"],["weg","wegen"],["spel","spelen"],["vlaag","vlagen"],["patroon","patronen"],["persoon","personen"],["oorlog","oorlogen"],["verhoor","verhoren"],["bestuur","besturen"],["natuur","naturen"],["cultuur","culturen"],["figuur","figuren"],["factuur","facturen"],["creatuur","creaturen"],["gebaar","gebaren"]], level: 2 },
+            cat_verdubbel_moeilijk: { label: 'moeilijke verdubbeling', words: [["getal","getallen"],["voorval","voorvallen"],["verschil","verschillen"],["portret","portretten"],["pakket","pakketten"],["gebit","gebitten"],["skelet","skeletten"],["raket","raketten"],["vlam","vlammen"],["vonnis","vonnissen"],["kennis","kennissen"],["schram","schrammen"],["kolom","kolommen"],["gram","grammen"],["bron","bronnen"],["plan","plannen"],["stap","stappen"],["stip","stippen"],["strip","strippen"],["trap","trappen"],["vlak","vlakken"],["plek","plekken"],["blik","blikken"],["druk","drukken"],["stuk","stukken"],["vis","vissen"],["mus","mussen"],["strik","strikken"],["vlot","vlotten"],["knop","knoppen"]], level: 2 },
+            cat_s_moeilijk: { label: 'moeilijke +s', words: [["winkelier","winkeliers"],["wandelaar","wandelaars"],["kunstenaar","kunstenaars"],["molenaar","molenaars"],["eigenaar","eigenaars"],["bezoeker","bezoekers"],["chauffeur","chauffeurs"],["regisseur","regisseurs"],["ingenieur","ingenieurs"],["horloge","horloges"],["cadeau","cadeaus"],["bureau","bureaus"],["niveau","niveaus"],["artikel","artikels"],["oefenmeester","oefenmeesters"],["schilder","schilders"],["beoefenaar","beoefenaars"],["luisteraar","luisteraars"],["monteur","monteurs"],["parachute","parachutes"],["etage","etages"],["passage","passages"],["garage","garages"],["perron","perrons"],["station","stations"],["folder","folders"],["poster","posters"],["emmer","emmers"],["computer","computers"],["inwoner","inwoners"]], level: 2 },
+            cat_fvs: { label: 'f/v en s/z', words: [["duif","duiven"],["huis","huizen"],["brief","brieven"],["gans","ganzen"],["doos","dozen"],["neus","neuzen"],["golf","golven"],["laars","laarzen"],["roos","rozen"],["wolf","wolven"],["prijs","prijzen"],["kaas","kazen"],["dief","dieven"],["boef","boeven"],["muis","muizen"],["raaf","raven"],["korf","korven"],["sluis","sluizen"],["spons","sponzen"],["werf","werven"],["glas","glazen"],["kluis","kluizen"],["advies","adviezen"],["bewijs","bewijzen"],["matroos","matrozen"],["verblijf","verblijven"],["archief","archieven"],["schijf","schijven"],["kloof","kloven"],["vaas","vazen"]], level: 2 },
+            cat_eren: { label: '-eren', words: [["kind","kinderen"],["ei","eieren"],["kalf","kalveren"],["lam","lammeren"],["blad","bladeren"],["lied","liederen"],["rund","runderen"],["been","beenderen"],["volk","volkeren"]], level: 2 },
+            cat_ie: { label: '-ieën / -iën', words: [["knie","knieën"],["bacterie","bacteriën"],["olie","oliën"],["categorie","categorieën"],["kopie","kopieën"],["melodie","melodieën"],["kolonie","koloniën"],["allergie","allergieën"],["fantasie","fantasieën"],["porie","poriën"],["ceremonie","ceremoniën"],["calorie","calorieën"],["tragedie","tragedieën"],["sympathie","sympathieën"],["industrie","industrieën"]], level: 2 },
+            cat_apostrof: { label: "'s", words: [["auto","auto's"],["baby","baby's"],["taxi","taxi's"],["menu","menu's"],["opa","opa's"],["oma","oma's"],["piano","piano's"],["hobby","hobby's"],["paraplu","paraplu's"],["diploma","diploma's"],["safari","safari's"],["pony","pony's"],["radio","radio's"],["kassa","kassa's"],["jury","jury's"],["mama","mama's"],["papa","papa's"],["foto","foto's"],["pyjama","pyjama's"],["euro","euro's"],["pinda","pinda's"],["vla","vla's"],["camera","camera's"],["kano","kano's"],["schema","schema's"],["extra","extra's"],["pagina","pagina's"],["video","video's"],["accu","accu's"],["zebra","zebra's"]], level: 2 }
+        };
+
+        const groupedCategories = {
+            "+s": ["cat_s", "cat_s_moeilijk"],
+            "+en": ["cat_en", "cat_en_moeilijk"],
+            "verenkeling klinker": ["cat_verenkel", "cat_verenkel_moeilijk"],
+            "verdubbeling medeklinker": ["cat_verdubbel", "cat_verdubbel_moeilijk"],
+            "f/v en s/z": ["cat_fvs"],
+            "-eren": ["cat_eren"],
+            "-ieën / -iën": ["cat_ie"],
+            "'s": ["cat_apostrof"]
+        };
+
+        function updateCategoryOptions() {
+            const niveau = document.getElementById('selectNiveau').value;
+            const checkboxArea = document.getElementById('categoryCheckboxes');
+            checkboxArea.innerHTML = '';
+            document.getElementById('categoryContainer').classList.remove('hidden');
+
+            for (const [label, keys] of Object.entries(groupedCategories)) {
+                const hasLevelMatch = keys.some(k => database[k].level <= niveau);
+                if (hasLevelMatch) {
+                    const div = document.createElement('div');
+                    div.className = "flex items-center gap-2";
+                    div.innerHTML = `<input type="checkbox" id="${label}" value="${keys.join(',')}" checked class="accent-black">
+                                     <label for="${label}" class="text-[10px] font-medium text-black lowercase leading-tight">${label}</label>`;
+                    checkboxArea.appendChild(div);
+                }
+            }
+        }
+
+        function generateWorksheet() {
+            const niveau = document.getElementById('selectNiveau').value;
+            if(!niveau) return alert("Selecteer eerst een niveau.");
+            
+            document.getElementById('badgeNiveau').innerText = "Niveau " + niveau;
+
+            const selectedInputs = Array.from(document.querySelectorAll('#categoryCheckboxes input:checked'));
+            const count = parseInt(document.getElementById('inputCount').value);
+            const cols = document.getElementById('selectKolommen').value;
+            const fSize = document.getElementById('inputFontSize').value + 'px';
+            const spacing = document.getElementById('inputSpacing').value + 'px';
+
+            document.getElementById('miniVormen').innerText = selectedInputs.map(i => i.id).join(', ');
+
+            // Mix Logica: Haal woorden op per aangevinkte hoofdcategorie
+            let categorizedPools = [];
+            selectedInputs.forEach(input => {
+                let pool = [];
+                input.value.split(',').forEach(k => {
+                    if (database[k].level <= niveau) pool = [...pool, ...database[k].words];
+                });
+                if(pool.length > 0) categorizedPools.push(pool.sort(() => 0.5 - Math.random()));
+            });
+
+            if(categorizedPools.length === 0) return alert("Selecteer minstens één vorm.");
+
+            let finalWords = [];
+            let poolIndex = 0;
+            // Round-robin selectie voor een perfecte mix
+            while (finalWords.length < count) {
+                let currentPool = categorizedPools[poolIndex % categorizedPools.length];
+                if (currentPool.length > 0) {
+                    finalWords.push(currentPool.shift());
+                }
+                poolIndex++;
+                
+                // Break als alle pools leeg zijn maar target count nog niet bereikt
+                if(categorizedPools.every(p => p.length === 0)) break;
+            }
+            
+            // Schud de finale lijst voor een natuurlijke volgorde op het blad
+            finalWords.sort(() => 0.5 - Math.random());
+
+            const grid = document.getElementById('exerciseGrid');
+            const corrGrid = document.getElementById('correctionGrid');
+            grid.className = `grid grid-cols-${cols} gap-x-12`;
+            corrGrid.className = `grid grid-cols-${cols} gap-x-12`;
+            grid.innerHTML = ''; corrGrid.innerHTML = '';
+
+            finalWords.forEach(pair => {
+                const item = document.createElement('div');
+                item.className = "oefening-item"; 
+                item.style.height = spacing; 
+                item.style.fontSize = fSize;
+                item.innerHTML = `<span>${pair[0]}:</span><div class="schrijflijn"></div>`;
+                grid.appendChild(item);
+
+                const cItem = document.createElement('div');
+                cItem.className = "oefening-item"; 
+                cItem.style.height = spacing; 
+                cItem.style.fontSize = fSize;
+                cItem.innerHTML = `<span class="text-gray-300">${pair[0]}:</span> <span class="font-bold ml-2">${pair[1]}</span>`;
+                corrGrid.appendChild(cItem);
+            });
+
+            document.getElementById('correctionSheet').classList.toggle('hidden', !document.getElementById('checkVerbeterblad').checked);
+        }
+
+        document.getElementById('inputCount').oninput = (e) => document.getElementById('valCount').innerText = e.target.value;
+        document.getElementById('inputFontSize').oninput = (e) => {
+            document.getElementById('valFontSize').innerText = e.target.value;
+            document.querySelectorAll('.oefening-item').forEach(el => el.style.fontSize = e.target.value + 'px');
+        };
+        document.getElementById('inputSpacing').oninput = (e) => {
+            document.getElementById('valSpacing').innerText = e.target.value;
+            document.querySelectorAll('.oefening-item').forEach(el => el.style.height = e.target.value + 'px');
+        };
+    </script>
+</body>
+</html>
